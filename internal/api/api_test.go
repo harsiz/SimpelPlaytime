@@ -194,6 +194,36 @@ func TestNowPlaying(t *testing.T) {
 	}
 }
 
+func TestGeForceNowInAPI(t *testing.T) {
+	e := setup(t)
+	e.c.Store.AddSession(model.Session{Key: "db:hades-ii", Start: time.Now().Add(-5 * time.Hour), End: time.Now().Add(-4 * time.Hour), Secs: 3600, Via: model.ViaGeForceNow})
+	e.snap = procs.Snapshot{Procs: []procs.Process{{PID: 9, Name: "GeForceNOW.exe", Path: `C:\NV\GeForceNOW.exe`, HasWindow: true,
+		Title: "GeForce NOW", Titles: []string{"GeForce NOW", "Hades II on GeForce NOW"}}}}
+	e.c.Tracker.Tick()
+	e.c.Tracker.Tick()
+	var live []liveJSON
+	e.getJSON(t, "/api/v1/now-playing", &live)
+	if len(live) != 1 || live[0].Key != "db:hades-ii" || live[0].Via != "geforcenow" {
+		t.Errorf("now playing = %+v", live)
+	}
+	var games []gameJSON
+	e.getJSON(t, "/api/v1/games?kind=game", &games)
+	if len(games) == 0 || games[0].Key != "db:hades-ii" || games[0].CloudSecs < 3600 {
+		t.Errorf("games = %+v", games)
+	}
+	var sessions []sessionJSON
+	e.getJSON(t, "/api/v1/games/db:hades-ii/sessions?live=1", &sessions)
+	found := false
+	for _, s := range sessions {
+		if s.Via == "geforcenow" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no geforce now session in %+v", sessions)
+	}
+}
+
 func TestExports(t *testing.T) {
 	e := setup(t)
 	var backup map[string]any

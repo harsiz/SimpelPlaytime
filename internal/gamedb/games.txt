@@ -57,13 +57,13 @@ Muse Dash | MuseDash.exe | steam=774171
 # --- Competitive shooters ---
 Counter-Strike 2 | cs2.exe | steam=730
 Counter-Strike: Source | cstrike.exe, cstrike_win64.exe, hl2.exe{path:\counter-strike source\} | steam=240
-Tom Clancy's Rainbow Six Siege | RainbowSix.exe, RainbowSix_Vulkan.exe, RainbowSix_BE.exe, RainbowSixGame.exe | steam=359550
+Tom Clancy's Rainbow Six Siege | RainbowSix.exe, RainbowSix_Vulkan.exe, RainbowSix_BE.exe, RainbowSixGame.exe | steam=359550 | alias=Tom Clancy's Rainbow Six Siege X | alias=Rainbow Six Siege | alias=Rainbow Six Siege X | alias=R6 Siege
 Valorant | VALORANT-Win64-Shipping.exe | wiki=Valorant
-Overwatch 2 | Overwatch.exe | steam=2357570
+Overwatch 2 | Overwatch.exe | steam=2357570 | alias=Overwatch
 Apex Legends | r5apex.exe, r5apex_dx12.exe | steam=1172470
 Fortnite | FortniteClient-Win64-Shipping.exe | wiki=Fortnite
-PUBG: Battlegrounds | TslGame.exe | steam=578080
-Call of Duty | cod.exe, cod22-cod.exe, cod23-cod.exe, cod24-cod.exe | steam=1938090
+PUBG: Battlegrounds | TslGame.exe | steam=578080 | alias=PUBG | alias=PlayerUnknown's Battlegrounds
+Call of Duty | cod.exe, cod22-cod.exe, cod23-cod.exe, cod24-cod.exe | steam=1938090 | alias=Call of Duty HQ | alias=Call of Duty: Black Ops 6 | alias=Call of Duty: Black Ops 7 | alias=Call of Duty: Warzone | alias=Call of Duty: Modern Warfare III | alias=Call of Duty: Modern Warfare II
 Call of Duty: Modern Warfare (2019) | ModernWarfare.exe
 Call of Duty: Black Ops Cold War | BlackOpsColdWar.exe
 Call of Duty: Vanguard | Vanguard.exe{path:call of duty}
@@ -90,7 +90,7 @@ Halo Infinite | HaloInfinite.exe | steam=1240440
 Destiny 2 | destiny2.exe | steam=1085660
 Team Fortress 2 | tf_win64.exe, tf.exe, hl2.exe{path:\team fortress 2\} | steam=440
 Escape from Tarkov | EscapeFromTarkov.exe | wiki=Escape from Tarkov
-Hunt: Showdown 1896 | HuntGame.exe | steam=594650
+Hunt: Showdown 1896 | HuntGame.exe | steam=594650 | alias=Hunt: Showdown
 Ready or Not | ReadyOrNot-Win64-Shipping.exe, ReadyOrNotSteam-Win64-Shipping.exe | steam=1144200
 Insurgency: Sandstorm | InsurgencyClient-Win64-Shipping.exe | steam=581320
 The Finals | Discovery.exe | steam=2073850
@@ -177,12 +177,12 @@ Plants vs. Zombies | PlantsVsZombies.exe, popcapgame1.exe | steam=3590
 
 # --- MMO ---
 World of Warcraft | Wow.exe, WowClassic.exe, WowB.exe, WowT.exe | wiki=World of Warcraft
-Final Fantasy XIV | ffxiv_dx11.exe, ffxiv.exe | steam=39210
-The Elder Scrolls Online | eso64.exe, eso.exe | steam=306130
+Final Fantasy XIV | ffxiv_dx11.exe, ffxiv.exe | steam=39210 | alias=Final Fantasy XIV Online
+The Elder Scrolls Online | eso64.exe, eso.exe | steam=306130 | alias=ESO
 Guild Wars 2 | Gw2-64.exe, Gw2.exe | steam=1284210
 Lost Ark | LOSTARK.exe | steam=1599340
-New World: Aeternum | NewWorld.exe | steam=1063730
-Black Desert | BlackDesert64.exe, BlackDesert32.exe | steam=582660
+New World: Aeternum | NewWorld.exe | steam=1063730 | alias=New World
+Black Desert | BlackDesert64.exe, BlackDesert32.exe | steam=582660 | alias=Black Desert Online
 Albion Online | Albion-Online.exe | steam=761890
 RuneScape | rs2client.exe | steam=1343400
 Old School RuneScape | osclient.exe, RuneLite.exe | steam=1343370
@@ -208,7 +208,7 @@ Dofus | Dofus.exe | wiki=Dofus
 Mabinogi | Client.exe{path:mabinogi}
 
 # --- Open world / action ---
-Grand Theft Auto V | GTA5.exe, GTA5_Enhanced.exe, GTA5_BE.exe | steam=271590
+Grand Theft Auto V | GTA5.exe, GTA5_Enhanced.exe, GTA5_BE.exe | steam=271590 | alias=Grand Theft Auto V Enhanced | alias=Grand Theft Auto V Legacy | alias=Grand Theft Auto 5 | alias=GTA V | alias=GTA 5
 Grand Theft Auto IV | GTAIV.exe | steam=12210
 Grand Theft Auto: San Andreas | gta_sa.exe, gta-sa.exe | steam=12120
 Grand Theft Auto: Vice City | gta-vc.exe | steam=12110
@@ -219,9 +219,9 @@ Grand Theft Auto III - Definitive Edition | LibertyCity.exe
 Red Dead Redemption 2 | RDR2.exe | steam=1174180
 Red Dead Redemption | RDR.exe | steam=2668510
 Cyberpunk 2077 | Cyberpunk2077.exe | steam=1091500
-The Witcher 3: Wild Hunt | witcher3.exe | steam=292030
+The Witcher 3: Wild Hunt | witcher3.exe | steam=292030 | alias=The Witcher 3
 The Witcher 2 | witcher2.exe | steam=20920
-The Elder Scrolls V: Skyrim Special Edition | SkyrimSE.exe, skse64_loader.exe | steam=489830
+The Elder Scrolls V: Skyrim Special Edition | SkyrimSE.exe, skse64_loader.exe | steam=489830 | alias=The Elder Scrolls V: Skyrim Anniversary Edition | alias=Skyrim Special Edition
 The Elder Scrolls V: Skyrim | TESV.exe | steam=72850
 The Elder Scrolls V: Skyrim VR | SkyrimVR.exe | steam=611670
 The Elder Scrolls IV: Oblivion Remastered | OblivionRemastered-Win64-Shipping.exe | steam=2623190
@@ -647,6 +647,7 @@ Netflix | Netflix.exe
 
 # --- Game launchers + gaming tools ---
 Steam | steam.exe, steamwebhelper.exe
+GeForce NOW | GeForceNOW.exe
 Epic Games Launcher | EpicGamesLauncher.exe
 Battle.net | Battle.net.exe
 EA app | EADesktop.exe

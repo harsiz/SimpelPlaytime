@@ -178,3 +178,36 @@ func TestSlug(t *testing.T) {
 		}
 	}
 }
+
+func TestByNameAndAliases(t *testing.T) {
+	db := MustDefault()
+	cases := map[string]string{
+		"Fortnite\u00ae":                         "fortnite",
+		"wuthering waves":                        "wuthering-waves",
+		"Grand Theft Auto V Enhanced":            "grand-theft-auto-v",
+		"GTA V":                                  "grand-theft-auto-v",
+		"Tom Clancy's Rainbow Six\u00ae Siege X": "tom-clancys-rainbow-six-siege",
+		"Call of Duty: Warzone":                  "call-of-duty",
+		"GeForce NOW":                            "geforce-now",
+	}
+	for in, want := range cases {
+		e := db.ByName(in)
+		if e == nil || e.ID != want {
+			t.Errorf("ByName(%q) = %+v, want %s", in, e, want)
+		}
+	}
+	if db.ByName("definitely not a game") != nil {
+		t.Error("unknown names should give nil")
+	}
+	src := "@games\nThing | thing.exe | alias=Thing: Reloaded | alias=Thingy\n"
+	small, err := Parse(strings.NewReader(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if small.ByName("thing reloaded") == nil || small.ByName("THINGY") == nil || len(small.Get("thing").Aliases) != 2 {
+		t.Error("aliases not indexed")
+	}
+	if NormalizeName("Garry's Mod\u2122!") != "garrysmod" {
+		t.Errorf("NormalizeName = %q", NormalizeName("Garry's Mod\u2122!"))
+	}
+}

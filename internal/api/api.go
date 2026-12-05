@@ -228,6 +228,7 @@ type gameJSON struct {
 	Playing        bool        `json:"playing"`
 	TotalSecs      int64       `json:"totalSecs"`
 	TotalHours     float64     `json:"totalHours"`
+	CloudSecs      int64       `json:"cloudSecs,omitempty"`
 	Total          string      `json:"total"`
 	Sessions       int         `json:"sessions"`
 	AvgSessionSecs int64       `json:"avgSessionSecs"`
@@ -251,7 +252,7 @@ func (s *Server) gameOf(e model.Entry, t stats.Totals, playing bool, full bool) 
 	g := gameJSON{
 		Key: e.Key, Name: e.DisplayName(), Kind: e.Kind, Source: string(e.Source), SteamAppID: e.SteamAppID,
 		Exe: e.ExeName, Favorite: e.Favorite, Hidden: e.Hidden, Playing: playing,
-		TotalSecs: t.Secs, TotalHours: hours(float64(t.Secs)), Total: stats.FormatHM(float64(t.Secs)),
+		TotalSecs: t.Secs, TotalHours: hours(float64(t.Secs)), Total: stats.FormatHM(float64(t.Secs)), CloudSecs: t.Cloud,
 		Sessions: t.Sessions, AvgSessionSecs: int64(t.Average()), LongestSecs: t.Longest,
 		FocusRatio: math.Round(t.FocusRatio()*1000) / 1000, FirstPlayed: tptr(t.First), FirstSeen: e.FirstSeen,
 		Meta: e.Meta,
@@ -280,6 +281,7 @@ type liveJSON struct {
 	Running     bool       `json:"running"`
 	Focused     bool       `json:"focused"`
 	Idle        bool       `json:"idle"`
+	Via         string     `json:"via,omitempty"`
 	SteamAppID  int        `json:"steamAppId,omitempty"`
 	PIDs        []uint32   `json:"pids,omitempty"`
 }
@@ -287,7 +289,7 @@ type liveJSON struct {
 func (s *Server) liveOf(l tracker.Live, totals map[string]stats.Totals) liveJSON {
 	j := liveJSON{
 		Key: l.Key, Name: l.Name, Kind: l.Kind, Start: l.Start, SessionSecs: l.Secs, Session: stats.FormatClock(l.Secs),
-		FocusSecs: l.Focus, Running: l.Running, Focused: l.Focused, Idle: l.Idle, PIDs: l.PIDs,
+		FocusSecs: l.Focus, Running: l.Running, Focused: l.Focused, Idle: l.Idle, PIDs: l.PIDs, Via: l.Via,
 		TotalSecs: totals[l.Key].Secs, Total: stats.FormatHM(float64(totals[l.Key].Secs)),
 	}
 	if e, ok := s.core.Store.Entry(l.Key); ok {

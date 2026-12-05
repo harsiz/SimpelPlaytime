@@ -17,12 +17,14 @@ func keep(f Filter, key string) bool { return f == nil || f(key) }
 
 // Totals are the lifetime numbers of one entry.
 type Totals struct {
-	Secs     int64     `json:"secs"`
-	Focus    int64     `json:"focus"`
-	Sessions int       `json:"sessions"`
-	Longest  int64     `json:"longest"`
-	First    time.Time `json:"first"`
-	Last     time.Time `json:"last"`
+	Secs     int64 `json:"secs"`
+	Focus    int64 `json:"focus"`
+	Sessions int   `json:"sessions"`
+	Longest  int64 `json:"longest"`
+	// Cloud is how much of Secs was streamed (GeForce NOW).
+	Cloud int64     `json:"cloud,omitempty"`
+	First time.Time `json:"first"`
+	Last  time.Time `json:"last"`
 }
 
 // Average returns the average session length in seconds.
@@ -48,6 +50,9 @@ func PerEntry(sessions []model.Session) map[string]Totals {
 		t := out[s.Key]
 		t.Secs += s.Secs
 		t.Focus += s.Focus
+		if s.Via != "" {
+			t.Cloud += s.Secs
+		}
 		t.Sessions++
 		if s.Secs > t.Longest {
 			t.Longest = s.Secs

@@ -246,3 +246,13 @@ func TestClip(t *testing.T) {
 		t.Errorf("open clip = %d", n)
 	}
 }
+
+func TestCloudTotals(t *testing.T) {
+	a := s("a", at(1, 10, 0), 60)
+	b := s("a", at(2, 10, 0), 30)
+	b.Via = model.ViaGeForceNow
+	tot := PerEntry([]model.Session{a, b})["a"]
+	if tot.Secs != 5400 || tot.Cloud != 1800 {
+		t.Errorf("totals = %+v", tot)
+	}
+}

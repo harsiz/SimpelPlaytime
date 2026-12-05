@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/harsiz/SimpelPlaytime/internal/gamedb"
+	"github.com/harsiz/SimpelPlaytime/internal/gfn"
 	"github.com/harsiz/SimpelPlaytime/internal/launchers"
 	"github.com/harsiz/SimpelPlaytime/internal/model"
 	"github.com/harsiz/SimpelPlaytime/internal/procs"
@@ -29,6 +30,9 @@ type Identity struct {
 	Source     model.Source
 	SteamAppID int
 	Wiki       string
+	// Via is set when the game is not running on this PC but streamed
+	// (model.ViaGeForceNow).
+	Via string
 }
 
 // LauncherIndex looks up exe paths in launcher manifests (Steam, Epic).
@@ -59,6 +63,12 @@ type customRule struct {
 	weight int
 }
 
+// libEntry is a library entry found by name (for GeForce NOW titles).
+type libEntry struct {
+	key  string
+	kind model.Kind
+}
+
 type result struct {
 	id Identity
 	ok bool
@@ -71,6 +81,7 @@ type Detector struct {
 	mu          sync.Mutex
 	custom      []customRule
 	customExes  map[string]bool // exes that have custom title rules
+	byName      map[string]libEntry
 	customDirty bool
 	cache       map[string]result
 	names       map[string]string
@@ -121,11 +132,25 @@ func (d *Detector) Invalidate() {
 func (d *Detector) rebuildCustomLocked() {
 	d.custom = d.custom[:0]
 	d.customExes = map[string]bool{}
+	d.byName = map[string]libEntry{}
 	if d.opts.Entries == nil {
 		d.customDirty = false
 		return
 	}
-	for _, e := range d.opts.Entries() {
+	entries := d.opts.Entries()
+	// games win name clashes with apps
+	for _, pass := range []bool{true, false} {
+		for _, e := range entries {
+			if (e.Kind == model.KindGame) != pass {
+				continue
+			}
+			k := gamedb.NormalizeName(e.DisplayName())
+			if _, taken := d.byName[k]; k != "" && !taken {
+				d.byName[k] = libEntry{key: e.Key, kind: e.Kind}
+			}
+		}
+	}
+	for _, e := range entries {
 		for _, m := range e.Matchers {
 			r := customRule{key: e.Key, typ: m.Type}
 			switch m.Type {
@@ -200,14 +225,18 @@ func (d *Detector) Identify(p procs.Process) (Identity, bool) {
 	if titleMatters {
 		ck += "\x00" + p.Title
 	}
+	if gfn.IsExe(lname) {
+		ck += "\x00" + strings.Join(p.Titles, "\x01") + "\x00" + p.Title
+	}
 	if r, ok := d.cache[ck]; ok {
 		d.mu.Unlock()
 		return r.id, r.ok
 	}
 	custom := d.custom
+	byName := d.byName
 	d.mu.Unlock()
 
-	id, ok := d.identify(p, name, lname, np, custom)
+	id, ok := d.identify(p, name, lname, np, custom, byName)
 
 	d.mu.Lock()
 	if len(d.cache) > 4096 {
@@ -218,7 +247,7 @@ func (d *Detector) Identify(p procs.Process) (Identity, bool) {
 	return id, ok
 }
 
-func (d *Detector) identify(p procs.Process, name, lname, np string, custom []customRule) (Identity, bool) {
+func (d *Detector) identify(p procs.Process, name, lname, np string, custom []customRule, byName map[string]libEntry) (Identity, bool) {
 	st := d.opts.Settings()
 	if builtinIgnored(lname) || st.IsIgnored(name) {
 		return Identity{}, false
@@ -231,7 +260,24 @@ func (d *Detector) identify(p procs.Process, name, lname, np string, custom []cu
 		}
 	}
 
-	// 2. the built in database
+	// 2. a game streaming on GeForce NOW counts as that game
+	if gfn.IsExe(lname) {
+		if st.TrackGeForceNow {
+			titles := p.Titles
+			if len(titles) == 0 && p.Title != "" {
+				titles = []string{p.Title}
+			}
+			if game, ok := gfn.GameFromTitles(titles, gfn.IsStreamer(lname)); ok {
+				return d.cloudGame(game, byName), true
+			}
+		}
+		if gfn.IsStreamer(lname) {
+			return Identity{}, false
+		}
+		// the GeForce NOW app itself falls through to the database (an app)
+	}
+
+	// 3. the built in database
 	if e := d.opts.DB.Match(name, p.Path, p.Title); e != nil {
 		id := Identity{Key: "db:" + e.ID, Name: e.Name, Kind: e.Kind, Source: model.SourceDatabase, SteamAppID: e.SteamID, Wiki: e.Wiki}
 		if e.Kind == model.KindGame {
@@ -245,32 +291,32 @@ func (d *Detector) identify(p procs.Process, name, lname, np string, custom []cu
 
 	excludedHelper := helperExe(lname)
 
-	// 3. launcher manifests (Steam / Epic)
+	// 4. launcher manifests (Steam / Epic)
 	if d.opts.Launchers != nil && p.Path != "" && !excludedHelper && !excludedFolder(np) {
 		if g, ok := d.opts.Launchers.Lookup(p.Path); ok {
 			if g.SteamAppID != 0 {
 				if e := d.opts.DB.BySteamID(g.SteamAppID); e != nil {
 					return Identity{Key: "db:" + e.ID, Name: e.Name, Kind: e.Kind, Source: model.SourceDatabase, SteamAppID: e.SteamID, Wiki: e.Wiki}, true
 				}
-				return Identity{Key: "steam:" + strconv.Itoa(g.SteamAppID), Name: g.Name, Kind: model.KindGame, Source: model.SourceSteam, SteamAppID: g.SteamAppID}, true
+				return preferCloudEntry(Identity{Key: "steam:" + strconv.Itoa(g.SteamAppID), Name: g.Name, Kind: model.KindGame, Source: model.SourceSteam, SteamAppID: g.SteamAppID}, byName), true
 			}
 			if g.ID != "" {
-				return Identity{Key: g.Store + ":" + strings.ToLower(g.ID), Name: g.Name, Kind: model.KindGame, Source: sourceFor(g.Store)}, true
+				return preferCloudEntry(Identity{Key: g.Store + ":" + strings.ToLower(g.ID), Name: g.Name, Kind: model.KindGame, Source: sourceFor(g.Store)}, byName), true
 			}
 		}
 	}
 
-	// 4. anything living in a game library folder is probably a game
+	// 5. anything living in a game library folder is probably a game
 	if folder, ok := GameFolder(p.Path); ok && !excludedHelper {
-		return Identity{
+		return preferCloudEntry(Identity{
 			Key:    "game:" + gamedb.Slug(folder),
 			Name:   d.friendlyName(p.Path, name, folder, true),
 			Kind:   model.KindGame,
 			Source: model.SourceHeuristic,
-		}, true
+		}, byName), true
 	}
 
-	// 5. everything else is an app (if the mode allows it)
+	// 6. everything else is an app (if the mode allows it)
 	if !d.appAllowed(st, p, np) {
 		return Identity{}, false
 	}
@@ -280,6 +326,35 @@ func (d *Detector) identify(p procs.Process, name, lname, np string, custom []cu
 		Kind:   model.KindApp,
 		Source: model.SourceAuto,
 	}, true
+}
+
+// cloudGame maps a game name seen on GeForce NOW to the same identity the
+// game has when played natively: an entry already in the library (by name),
+// then the built in database (by name or alias), else a new game entry.
+func (d *Detector) cloudGame(game string, byName map[string]libEntry) Identity {
+	keys := gfn.Keys(game)
+	for _, k := range keys {
+		if le, ok := byName[k]; ok {
+			return Identity{Key: le.key, Name: game, Kind: le.kind, Source: model.SourceGFN, Via: model.ViaGeForceNow}
+		}
+	}
+	for _, k := range keys {
+		if e := d.opts.DB.ByName(k); e != nil && e.Kind == model.KindGame {
+			return Identity{Key: "db:" + e.ID, Name: e.Name, Kind: e.Kind, Source: model.SourceDatabase,
+				SteamAppID: e.SteamID, Wiki: e.Wiki, Via: model.ViaGeForceNow}
+		}
+	}
+	name := gfn.DisplayName(game)
+	return Identity{Key: "gfn:" + gamedb.Slug(name), Name: name, Kind: model.KindGame, Source: model.SourceGFN, Via: model.ViaGeForceNow}
+}
+
+// preferCloudEntry sends a natively running game to the entry it got when
+// it was first seen on GeForce NOW, so both count as one game.
+func preferCloudEntry(id Identity, byName map[string]libEntry) Identity {
+	if le, ok := byName[gamedb.NormalizeName(id.Name)]; ok && strings.HasPrefix(le.key, "gfn:") {
+		id.Key = le.key
+	}
+	return id
 }
 
 func sourceFor(store string) model.Source {

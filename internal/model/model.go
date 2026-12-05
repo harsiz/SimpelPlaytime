@@ -21,14 +21,18 @@ func (k Kind) Valid() bool { return k == KindGame || k == KindApp }
 type Source string
 
 const (
-	SourceDatabase  Source = "database"  // matched the built in game database
-	SourceSteam     Source = "steam"     // found through a Steam app manifest
-	SourceEpic      Source = "epic"      // found through an Epic Games manifest
-	SourceHeuristic Source = "heuristic" // lives in a known game library folder
-	SourceAuto      Source = "auto"      // any other app with a window
-	SourceCustom    Source = "custom"    // added by the user through Customise
-	SourceManual    Source = "manual"    // created only to hold manual time
+	SourceDatabase  Source = "database"   // matched the built in game database
+	SourceSteam     Source = "steam"      // found through a Steam app manifest
+	SourceEpic      Source = "epic"       // found through an Epic Games manifest
+	SourceHeuristic Source = "heuristic"  // lives in a known game library folder
+	SourceAuto      Source = "auto"       // any other app with a window
+	SourceCustom    Source = "custom"     // added by the user through Customise
+	SourceManual    Source = "manual"     // created only to hold manual time
+	SourceGFN       Source = "geforcenow" // seen streaming on GeForce NOW
 )
+
+// ViaGeForceNow marks sessions that were streamed through GeForce NOW.
+const ViaGeForceNow = "geforcenow"
 
 // Label returns a short human readable label for a source.
 func (s Source) Label() string {
@@ -47,6 +51,8 @@ func (s Source) Label() string {
 		return "Custom"
 	case SourceManual:
 		return "Manual"
+	case SourceGFN:
+		return "GeForce NOW"
 	}
 	return string(s)
 }
@@ -131,6 +137,9 @@ type Session struct {
 	// Focus is how many of those seconds the app was the foreground window.
 	Focus  int64 `json:"focus,omitempty"`
 	Manual bool  `json:"manual,omitempty"`
+	// Via says where the game actually ran when it was not this PC, for
+	// example ViaGeForceNow for cloud streaming.
+	Via string `json:"via,omitempty"`
 }
 
 // Duration returns the counted playtime as a time.Duration.

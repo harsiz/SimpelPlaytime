@@ -19,6 +19,9 @@ type Process struct {
 	Path string `json:"path,omitempty"`
 	// Title is the title of the main visible window (if any).
 	Title string `json:"title,omitempty"`
+	// Titles holds the titles of all visible top level windows of the
+	// process, topmost first (Title is the first of them).
+	Titles []string `json:"titles,omitempty"`
 	// HasWindow is true when the process owns a visible top level window.
 	HasWindow bool `json:"hasWindow"`
 }
@@ -47,4 +50,22 @@ func (f Func) Scan() (Snapshot, error) { return f() }
 func ExeName(p string) string {
 	p = strings.ReplaceAll(p, `\`, "/")
 	return filepath.Base(p)
+}
+
+// addTitle appends a window title to a process's list (a nil list still
+// means "has a window"). Empty and duplicate titles are skipped and the
+// list is capped.
+func addTitle(titles []string, title string) []string {
+	if titles == nil {
+		titles = []string{}
+	}
+	if title == "" || len(titles) >= 8 {
+		return titles
+	}
+	for _, t := range titles {
+		if t == title {
+			return titles
+		}
+	}
+	return append(titles, title)
 }

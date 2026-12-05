@@ -105,6 +105,9 @@ func (p *detailPage) refresh() {
 	topRow := container.NewHBox()
 	if running {
 		topRow.Add(chip("NOW PLAYING", theme.MediaPlayIcon(), colGoodSoft, rgb(0x6c, 0xe0, 0x6c)))
+		if live.Via == model.ViaGeForceNow {
+			topRow.Add(cloudChip("via GeForce NOW"))
+		}
 	} else {
 		kind := "GAME"
 		if e.Kind == model.KindApp {
@@ -193,7 +196,7 @@ func (p *detailPage) refresh() {
 	mine := u.core.Store.SessionsFor(e.Key)
 	list := container.NewVBox()
 	if running {
-		list.Add(sessionRow(u, model.Session{Start: live.Start, End: now, Secs: liveSecs(u, live)}, true, nil))
+		list.Add(sessionRow(u, model.Session{Start: live.Start, End: now, Secs: liveSecs(u, live), Via: live.Via}, true, nil))
 	}
 	shown := 0
 	for i := len(mine) - 1; i >= 0 && shown < 30; i-- {
@@ -220,6 +223,13 @@ func (p *detailPage) refresh() {
 	// tracking info
 	how := container.NewVBox(txt("TRACKED BY", 11, colTextDim, true))
 	how.Add(dimLabel(trackingExplain(u, e)))
+	if t.Cloud > 0 {
+		share := int(math.Round(float64(t.Cloud) / float64(t.Secs) * 100))
+		how.Add(container.NewHBox(container.NewCenter(cloudChip("GeForce NOW")),
+			widget.NewLabel(fmt.Sprintf("%s streamed (%d%% of the total)", u.fmtDur(float64(t.Cloud)), share))))
+	} else if e.Kind == model.KindGame && u.settings().TrackGeForceNow {
+		how.Add(dimLabel("Also counts when you stream it on GeForce NOW."))
+	}
 	for _, m := range e.Matchers {
 		desc := map[string]string{model.MatchExe: "Any exe named", model.MatchPath: "Exactly", model.MatchFolder: "Anything inside"}[m.Type]
 		line := desc + " " + m.Value
@@ -298,10 +308,13 @@ func sessionRow(u *UI, s model.Session, live bool, onDelete func()) fyne.CanvasO
 	}
 	left := container.NewHBox(widget.NewLabel(when))
 	if s.Manual {
-		left.Add(chip("manual", nil, colSurface2, colTextDim))
+		left.Add(container.NewCenter(chip("manual", nil, colSurface2, colTextDim)))
+	}
+	if s.Via == model.ViaGeForceNow {
+		left.Add(container.NewCenter(cloudChip("GeForce NOW")))
 	}
 	if live {
-		left.Add(chip("live", nil, colGoodSoft, rgb(0x6c, 0xe0, 0x6c)))
+		left.Add(container.NewCenter(chip("live", nil, colGoodSoft, rgb(0x6c, 0xe0, 0x6c))))
 	}
 	dur := txt(u.fmtDur(float64(s.Secs)), 13, colText, true)
 	right := container.NewHBox(container.NewCenter(dur))
@@ -332,6 +345,8 @@ func trackingExplain(u *UI, e model.Entry) string {
 		return "Lives in a game library folder"
 	case model.SourceAuto:
 		return "Detected automatically (an app with a window)"
+	case model.SourceGFN:
+		return "Seen streaming on GeForce NOW (from the app's window title)"
 	}
 	return "Your custom rules"
 }

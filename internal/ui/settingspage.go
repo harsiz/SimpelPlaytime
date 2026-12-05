@@ -131,6 +131,10 @@ func (p *settingsPage) build() fyne.CanvasObject {
 			p.update(func(s *settings.Settings) { s.AppsFocusOnly = b })
 		}),
 		hint("Games always count while they run (like Steam). Apps only count while you actually use them, so Discord in the background does not rack up 16 hours a day."),
+		check("Count GeForce NOW games as the real game", s.TrackGeForceNow, func(b bool) {
+			p.update(func(s *settings.Settings) { s.TrackGeForceNow = b })
+		}),
+		hint("An hour of Fortnite streamed in the GeForce NOW app adds an hour to your Fortnite total, like you played it natively. Those sessions get a GeForce NOW tag."),
 		check("Pause apps when I'm away (idle)", s.IdlePauseApps, func(b bool) { p.update(func(s *settings.Settings) { s.IdlePauseApps = b }) }),
 		check("Pause games when I'm away too", s.IdlePauseGames, func(b bool) {
 			p.update(func(s *settings.Settings) { s.IdlePauseGames = b })

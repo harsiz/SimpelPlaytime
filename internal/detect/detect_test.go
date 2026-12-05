@@ -223,3 +223,95 @@ func TestInvalidateRebuildsCustom(t *testing.T) {
 		t.Errorf("after invalidate = %+v", id)
 	}
 }
+
+func gfnProc(exe string, titles ...string) procs.Process {
+	p := procs.Process{PID: 7, Name: exe, Path: `C:\Users\me\AppData\Local\NVIDIA Corporation\GeForceNOW\CEF\` + exe, HasWindow: true, Titles: titles}
+	if len(titles) > 0 {
+		p.Title = titles[0]
+	}
+	return p
+}
+
+func TestGeForceNowGames(t *testing.T) {
+	entries := []model.Entry{
+		{Key: "steam:999", Name: "Tiny Indie", Kind: model.KindGame},
+		{Key: "custom:apex", Name: "Apex Legends", Kind: model.KindGame},
+	}
+	d := newDetector(settings.TrackWindowed, entries, nil)
+	cases := []struct {
+		p        procs.Process
+		key      string
+		name     string
+		source   model.Source
+		steamApp int
+	}{
+		// the real game, from the database, by name
+		{gfnProc("GeForceNOW.exe", "GeForce NOW", "Fortnite\u00ae on GeForce NOW"), "db:fortnite", "Fortnite", model.SourceDatabase, 0},
+		{gfnProc("GeForceNOW.exe", "Wuthering Waves bei GeForce NOW"), "db:wuthering-waves", "Wuthering Waves", model.SourceDatabase, 0},
+		// aliases and editions
+		{gfnProc("GeForceNOW.exe", "Grand Theft Auto V Enhanced on GeForce NOW"), "db:grand-theft-auto-v", "Grand Theft Auto V", model.SourceDatabase, 271590},
+		{gfnProc("GeForceNOW.exe", "Cyberpunk 2077: Ultimate Edition on GeForce NOW"), "db:cyberpunk-2077", "Cyberpunk 2077", model.SourceDatabase, 1091500},
+		{gfnProc("GeForceNOW.exe", "Call of Duty\u00ae: Black Ops 6 on GeForce NOW"), "db:call-of-duty", "Call of Duty", model.SourceDatabase, 1938090},
+		// entries already in the library win (even custom ones)
+		{gfnProc("GeForceNOW.exe", "Tiny Indie on GeForce NOW"), "steam:999", "Tiny Indie", model.SourceGFN, 0},
+		{gfnProc("GeForceNOW.exe", "Apex Legends\u2122 on GeForce NOW"), "custom:apex", "Apex Legends", model.SourceGFN, 0},
+		// never seen before: a new game entry
+		{gfnProc("GeForceNOW.exe", "Brand New Game Deluxe Edition on GeForce NOW"), "gfn:brand-new-game", "Brand New Game", model.SourceGFN, 0},
+		// the streamer process with a bare title
+		{gfnProc("GeForceNOWStreamer.exe", "Valorant"), "db:valorant", "Valorant", model.SourceDatabase, 0},
+	}
+	for _, c := range cases {
+		id, ok := d.Identify(c.p)
+		if !ok || id.Key != c.key || id.Kind != model.KindGame || id.Via != model.ViaGeForceNow || id.Source != c.source || id.SteamAppID != c.steamApp {
+			t.Errorf("Identify(%v) = %+v %v, want key %s", c.p.Titles, id, ok, c.key)
+			continue
+		}
+		if id.Source != model.SourceGFN && id.Name != c.name {
+			t.Errorf("name = %q, want %q", id.Name, c.name)
+		}
+		if c.source == model.SourceGFN && c.key == "gfn:brand-new-game" && id.Name != c.name {
+			t.Errorf("new game name = %q", id.Name)
+		}
+	}
+}
+
+func TestGeForceNowLauncherAndToggle(t *testing.T) {
+	d := newDetector(settings.TrackWindowed, nil, nil)
+	// just browsing the library: the app itself, as an app
+	id, ok := d.Identify(gfnProc("GeForceNOW.exe", "GeForce NOW"))
+	if !ok || id.Key != "db:geforce-now" || id.Kind != model.KindApp || id.Via != "" {
+		t.Errorf("launcher = %+v %v", id, ok)
+	}
+	// the same process once a game starts (titles change, the cache must not stick)
+	id, _ = d.Identify(gfnProc("GeForceNOW.exe", "GeForce NOW", "Fortnite on GeForce NOW"))
+	if id.Key != "db:fortnite" {
+		t.Errorf("after the game started = %+v", id)
+	}
+	// the streamer without a game is nothing
+	if id, ok := d.Identify(gfnProc("GeForceNOWStreamer.exe", "GeForce NOW Streamer")); ok {
+		t.Errorf("idle streamer = %+v", id)
+	}
+	// games only mode: the launcher is not a game
+	if _, ok := newDetector(settings.TrackGames, nil, nil).Identify(gfnProc("GeForceNOW.exe", "GeForce NOW")); ok {
+		t.Error("launcher should not count in games only mode")
+	}
+
+	// switched off: GeForce NOW is just an app again
+	st := settings.Defaults()
+	st.TrackGeForceNow = false
+	off := New(Options{Settings: func() settings.Settings { return st }, SystemDirs: []string{`c:\windows\`}})
+	id, ok = off.Identify(gfnProc("GeForceNOW.exe", "GeForce NOW", "Fortnite on GeForce NOW"))
+	if !ok || id.Key != "db:geforce-now" || id.Via != "" {
+		t.Errorf("disabled = %+v %v", id, ok)
+	}
+}
+
+func TestNativeLaunchJoinsCloudEntry(t *testing.T) {
+	entries := []model.Entry{{Key: "gfn:tiny-indie", Name: "Tiny Indie", Kind: model.KindGame, Source: model.SourceGFN}}
+	lx := fakeLaunchers{`D:\SteamLibrary\steamapps\common\Tiny\tiny.exe`: {Store: "steam", ID: "999", SteamAppID: 999, Name: "Tiny Indie"}}
+	d := newDetector(settings.TrackWindowed, entries, lx)
+	id, ok := d.Identify(procs.Process{PID: 1, Name: "tiny.exe", Path: `D:\SteamLibrary\steamapps\common\Tiny\tiny.exe`})
+	if !ok || id.Key != "gfn:tiny-indie" || id.Via != "" {
+		t.Errorf("native after cloud = %+v %v", id, ok)
+	}
+}

@@ -688,7 +688,7 @@ func (s *Store) WriteCSV(w io.Writer) error {
 		names[e.Key] = e
 	}
 	cw := csv.NewWriter(w)
-	if err := cw.Write([]string{"id", "key", "name", "kind", "start", "end", "seconds", "focus_seconds", "manual"}); err != nil {
+	if err := cw.Write([]string{"id", "key", "name", "kind", "start", "end", "seconds", "focus_seconds", "manual", "via"}); err != nil {
 		return err
 	}
 	for _, sess := range s.Sessions() {
@@ -697,7 +697,7 @@ func (s *Store) WriteCSV(w io.Writer) error {
 			sess.ID, sess.Key, e.DisplayName(), string(e.Kind),
 			sess.Start.Format(time.RFC3339), sess.End.Format(time.RFC3339),
 			strconv.FormatInt(sess.Secs, 10), strconv.FormatInt(sess.Focus, 10),
-			strconv.FormatBool(sess.Manual),
+			strconv.FormatBool(sess.Manual), sess.Via,
 		}
 		if err := cw.Write(rec); err != nil {
 			return err

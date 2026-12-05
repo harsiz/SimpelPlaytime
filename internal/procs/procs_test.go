@@ -46,3 +46,23 @@ func TestRealScannerSeesItself(t *testing.T) {
 	}
 	t.Errorf("own pid %d not found in %d processes", me, len(snap.Procs))
 }
+
+func TestAddTitle(t *testing.T) {
+	var ts []string
+	ts = addTitle(ts, "")
+	if ts == nil || len(ts) != 0 {
+		t.Fatal("an untitled window still has to count as a window")
+	}
+	ts = addTitle(ts, "GeForce NOW")
+	ts = addTitle(ts, "Fortnite on GeForce NOW")
+	ts = addTitle(ts, "GeForce NOW")
+	if len(ts) != 2 || ts[0] != "GeForce NOW" || ts[1] != "Fortnite on GeForce NOW" {
+		t.Errorf("titles = %v", ts)
+	}
+	for i := 0; i < 20; i++ {
+		ts = addTitle(ts, string(rune('a'+i)))
+	}
+	if len(ts) != 8 {
+		t.Errorf("titles should be capped, got %d", len(ts))
+	}
+}

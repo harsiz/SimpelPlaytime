@@ -53,6 +53,9 @@ type Entry struct {
 	Kind    model.Kind
 	SteamID int
 	Wiki    string
+	// Aliases are other names the game goes by (store titles, editions),
+	// used when a game is matched by name (GeForce NOW).
+	Aliases []string
 	Rules   []*Rule
 }
 
@@ -74,6 +77,7 @@ type DB struct {
 	entries []*Entry
 	byID    map[string]*Entry
 	bySteam map[int]*Entry
+	byName  map[string]*Entry
 	byExe   map[string][]*Rule
 	globs   []*Rule
 }
@@ -106,6 +110,7 @@ func Parse(r io.Reader) (*DB, error) {
 	db := &DB{
 		byID:    map[string]*Entry{},
 		bySteam: map[int]*Entry{},
+		byName:  map[string]*Entry{},
 		byExe:   map[string][]*Rule{},
 	}
 	kind := model.KindGame
@@ -137,6 +142,12 @@ func Parse(r io.Reader) (*DB, error) {
 			return nil, fmt.Errorf("line %d: duplicate id %q", lineNo, e.ID)
 		}
 		db.byID[e.ID] = e
+		for _, n := range append([]string{e.Name}, e.Aliases...) {
+			k := NormalizeName(n)
+			if _, taken := db.byName[k]; !taken && k != "" {
+				db.byName[k] = e
+			}
+		}
 		db.entries = append(db.entries, e)
 		if e.SteamID != 0 {
 			if other, dup := db.bySteam[e.SteamID]; dup {
@@ -196,6 +207,10 @@ func parseLine(line string, kind model.Kind) (*Entry, error) {
 			e.SteamID = n
 		case "wiki":
 			e.Wiki = v
+		case "alias":
+			if v != "" {
+				e.Aliases = append(e.Aliases, v)
+			}
 		case "id":
 			e.ID = v
 		default:
@@ -382,6 +397,23 @@ func (db *DB) NeedsTitle(exe string) bool {
 	}
 	return false
 }
+
+// NormalizeName makes names comparable: lower case letters and digits only,
+// so "Fortnite®" and "fortnite" or "Tom Clancy's Rainbow Six® Siege" and
+// "Tom Clancys Rainbow Six Siege" are the same.
+func NormalizeName(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// ByName finds an entry by its name or one of its aliases (compared with
+// NormalizeName).
+func (db *DB) ByName(name string) *Entry { return db.byName[NormalizeName(name)] }
 
 // Get returns an entry by id.
 func (db *DB) Get(id string) *Entry { return db.byID[id] }

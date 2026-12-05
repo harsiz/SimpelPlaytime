@@ -57,7 +57,7 @@ var (
 	enumMu     sync.Mutex
 	enumOnce   sync.Once
 	enumCb     uintptr
-	enumResult map[uint32]string
+	enumResult map[uint32][]string
 )
 
 func gwlExStyle() uintptr {
@@ -107,18 +107,15 @@ func enumProc(hwnd uintptr, _ uintptr) uintptr {
 	if _, err := windows.GetWindowThreadProcessId(h, &pid); err != nil || pid == 0 {
 		return 1
 	}
-	title := windowText(hwnd)
-	if prev, ok := enumResult[pid]; !ok || (prev == "" && title != "") {
-		enumResult[pid] = title
-	}
+	enumResult[pid] = addTitle(enumResult[pid], windowText(hwnd))
 	return 1
 }
 
-func visibleWindows() map[uint32]string {
+func visibleWindows() map[uint32][]string {
 	enumOnce.Do(func() { enumCb = windows.NewCallback(enumProc) })
 	enumMu.Lock()
 	defer enumMu.Unlock()
-	enumResult = map[uint32]string{}
+	enumResult = map[uint32][]string{}
 	_ = windows.EnumWindows(enumCb, nil)
 	out := enumResult
 	enumResult = nil
@@ -197,9 +194,12 @@ func (s *winScanner) Scan() (Snapshot, error) {
 		}
 		name := windows.UTF16ToString(pe.ExeFile[:])
 		p := Process{PID: pid, PPID: pe.ParentProcessID, Name: name, Path: s.pathFor(pid, name)}
-		if t, ok := wins[pid]; ok {
+		if titles, ok := wins[pid]; ok {
 			p.HasWindow = true
-			p.Title = t
+			p.Titles = titles
+			if len(titles) > 0 {
+				p.Title = titles[0]
+			}
 		}
 		snap.Procs = append(snap.Procs, p)
 		alive[pid] = true
