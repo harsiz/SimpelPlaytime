@@ -42,6 +42,7 @@ type Settings struct {
 	TrackMode         string   `json:"trackMode"`
 	PollSeconds       int      `json:"pollSeconds"`
 	AppsFocusOnly     bool     `json:"appsFocusOnly"`
+	TrackGeForceNow   bool     `json:"trackGeForceNow"`
 	IdlePauseApps     bool     `json:"idlePauseApps"`
 	IdlePauseGames    bool     `json:"idlePauseGames"`
 	IdleMinutes       int      `json:"idleMinutes"`
@@ -88,6 +89,7 @@ func Defaults() Settings {
 		TrackMode:            TrackWindowed,
 		PollSeconds:          5,
 		AppsFocusOnly:        true,
+		TrackGeForceNow:      true,
 		IdlePauseApps:        true,
 		IdlePauseGames:       false,
 		IdleMinutes:          5,

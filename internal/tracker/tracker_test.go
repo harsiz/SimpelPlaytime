@@ -20,6 +20,13 @@ func (fakeIdent) Identify(p procs.Process) (detect.Identity, bool) {
 	if p.Name == "" || p.Name == "ignored.exe" {
 		return detect.Identity{}, false
 	}
+	if p.Name == "GeForceNOW.exe" {
+		// "<game> on GeForce NOW" streams count as k:<game>
+		if game, ok := strings.CutSuffix(p.Title, " on GeForce NOW"); ok {
+			return detect.Identity{Key: "k:" + game, Name: game, Kind: model.KindGame, Source: model.SourceGFN, Via: model.ViaGeForceNow}, true
+		}
+		return detect.Identity{}, false
+	}
 	kind := model.KindApp
 	if strings.HasSuffix(p.Name, ".game.exe") {
 		kind = model.KindGame
@@ -352,5 +359,54 @@ func TestLiveOrdering(t *testing.T) {
 	}
 	if len(h.tr.LastSnapshot().Procs) != 2 || h.tr.LastError() != nil {
 		t.Error("snapshot not kept")
+	}
+}
+
+func TestGeForceNowSessions(t *testing.T) {
+	h := newHarness(t)
+	gfn := procs.Process{PID: 50, Name: "GeForceNOW.exe", Path: `C:\NVIDIA\GeForceNOW.exe`, Title: "hades on GeForce NOW", HasWindow: true}
+	h.snap.Procs = []procs.Process{gfn}
+	h.snap.ForegroundPID = 50
+	h.step(5*time.Second, 13) // 60s streamed
+	live, ok := h.tr.LiveFor("k:hades")
+	if !ok || live.Via != model.ViaGeForceNow || live.Secs != 60 || live.Focus != 60 || live.Kind != model.KindGame {
+		t.Fatalf("live = %+v %v", live, ok)
+	}
+	e, _ := h.store.Entry("k:hades")
+	if e.ExePath != "" || e.ExeName != "" {
+		t.Errorf("the GeForce NOW exe must not become the game's exe: %+v", e)
+	}
+	h.snap.Procs = nil
+	h.step(time.Minute, 4)
+	s := h.store.SessionsFor("k:hades")
+	if len(s) != 1 || s[0].Via != model.ViaGeForceNow || s[0].Secs != 60 {
+		t.Fatalf("saved = %+v", s)
+	}
+
+	// later played natively: same entry, no via, exe path filled in
+	h.snap.Procs = []procs.Process{{PID: 60, Name: "hades.game.exe", Path: `C:\Games\Hades\hades.game.exe`}}
+	h.step(5*time.Second, 7)
+	h.snap.Procs = nil
+	h.step(time.Minute, 4)
+	s = h.store.SessionsFor("k:hades")
+	if len(s) != 2 || s[1].Via != "" {
+		t.Errorf("native session = %+v", s)
+	}
+	e, _ = h.store.Entry("k:hades")
+	if e.ExePath != `C:\Games\Hades\hades.game.exe` {
+		t.Errorf("exe path = %q", e.ExePath)
+	}
+}
+
+func TestGeForceNowViaSurvivesRestore(t *testing.T) {
+	dir := t.TempDir()
+	h := newHarnessIn(t, dir)
+	h.snap.Procs = []procs.Process{{PID: 50, Name: "GeForceNOW.exe", Title: "x on GeForce NOW", HasWindow: true}}
+	h.step(5*time.Second, 13)
+	h2 := newHarnessIn(t, dir)
+	h2.now = h.now.Add(10 * time.Second)
+	h2.tr.Restore()
+	if l, ok := h2.tr.LiveFor("k:x"); !ok || l.Via != model.ViaGeForceNow {
+		t.Errorf("restored = %+v %v", l, ok)
 	}
 }

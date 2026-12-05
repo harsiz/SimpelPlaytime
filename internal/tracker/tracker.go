@@ -72,11 +72,13 @@ type Live struct {
 	Idle     bool       `json:"idle"`
 	PIDs     []uint32   `json:"pids,omitempty"`
 	ExePath  string     `json:"exePath,omitempty"`
+	// Via is set while the game streams from the cloud (GeForce NOW).
+	Via string `json:"via,omitempty"`
 }
 
 // Session converts the live state into a session record.
 func (l Live) Session() model.Session {
-	return model.Session{Key: l.Key, Start: l.Start, End: l.LastSeen, Secs: l.Secs, Focus: l.Focus}
+	return model.Session{Key: l.Key, Start: l.Start, End: l.LastSeen, Secs: l.Secs, Focus: l.Focus, Via: l.Via}
 }
 
 type liveSession struct {
@@ -94,13 +96,14 @@ type liveSession struct {
 	pids      []uint32
 	exePath   string
 	nextBreak time.Duration
+	via       string
 }
 
 func (ls *liveSession) live() Live {
 	return Live{
 		Key: ls.key, Name: ls.name, Kind: ls.kind, Start: ls.start, LastSeen: ls.lastSeen,
 		Secs: secs(ls.played), Focus: secs(ls.focus), Running: ls.running, Focused: ls.focused,
-		Idle: ls.idle, PIDs: append([]uint32(nil), ls.pids...), ExePath: ls.exePath,
+		Idle: ls.idle, PIDs: append([]uint32(nil), ls.pids...), ExePath: ls.exePath, Via: ls.via,
 	}
 }
 
@@ -110,7 +113,7 @@ func (ls *liveSession) session() model.Session {
 	if f > p {
 		f = p
 	}
-	return model.Session{ID: ls.id, Key: ls.key, Start: ls.start, End: ls.lastSeen, Secs: p, Focus: f}
+	return model.Session{ID: ls.id, Key: ls.key, Start: ls.start, End: ls.lastSeen, Secs: p, Focus: f, Via: ls.via}
 }
 
 func secs(d time.Duration) int64 { return int64(math.Round(d.Seconds())) }
@@ -196,7 +199,7 @@ func (t *Tracker) Restore() error {
 		}
 		key := t.opts.Store.Resolve(s.Key)
 		ls := &liveSession{
-			id: s.ID, key: key, start: s.Start, lastSeen: s.End,
+			id: s.ID, key: key, start: s.Start, lastSeen: s.End, via: s.Via,
 			played: time.Duration(s.Secs) * time.Second, focus: time.Duration(s.Focus) * time.Second,
 			kind: model.KindApp,
 		}
@@ -223,6 +226,8 @@ type group struct {
 	exePath string
 	exeName string
 	focused bool
+	native  bool   // at least one process runs the game on this PC
+	via     string // set when a process streams it (GeForce NOW)
 }
 
 // Tick runs one poll.
@@ -281,11 +286,19 @@ func (t *Tracker) Tick() error {
 			order = append(order, key)
 		}
 		g.pids = append(g.pids, p.PID)
-		if g.exePath == "" && p.Path != "" {
-			g.exePath, g.exeName = p.Path, p.Name
+		if id.Via != "" && g.via == "" {
+			g.via = id.Via
 		}
-		if g.exeName == "" {
-			g.exeName = p.Name
+		if id.Via == "" {
+			// only real game exes describe the entry; the GeForce NOW app
+			// must never become a game's exe (or its icon)
+			g.native = true
+			if g.exePath == "" && p.Path != "" {
+				g.exePath, g.exeName = p.Path, p.Name
+			}
+			if g.exeName == "" {
+				g.exeName = p.Name
+			}
 		}
 		if snap.ForegroundPID != 0 && p.PID == snap.ForegroundPID {
 			g.focused = true
@@ -304,6 +317,9 @@ func (t *Tracker) Tick() error {
 		entry, known := t.opts.Store.Entry(key)
 		if ls == nil {
 			ls = &liveSession{id: store.NewID(), key: key, start: now, kind: g.id.Kind, name: g.id.Name}
+			if !g.native {
+				ls.via = g.via
+			}
 			if known {
 				ls.name, ls.kind = entry.DisplayName(), entry.Kind
 			} else {

@@ -226,6 +226,9 @@ func (c *Core) Totals() map[string]stats.Totals {
 		t := out[l.Key]
 		t.Secs += l.Secs
 		t.Focus += l.Focus
+		if l.Via != "" {
+			t.Cloud += l.Secs
+		}
 		if l.Secs > 0 {
 			t.Sessions++
 		}
