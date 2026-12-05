@@ -222,6 +222,9 @@ func (p *homePage) nowPlayingCard(e model.Entry, l tracker.Live, t stats.Totals)
 	if e.ExeName != "" {
 		chips.Add(chip(e.ExeName, nil, colSurface2, colTextDim))
 	}
+	if l.Via == model.ViaGeForceNow {
+		chips.Add(cloudChip("via GeForce NOW"))
+	}
 	if l.Focused {
 		chips.Add(chip("In focus", nil, colSurface2, colTextDim))
 	}

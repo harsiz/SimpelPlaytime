@@ -350,6 +350,11 @@ func posterImage(posterPath, iconPath, name string, w, h float32) fyne.CanvasObj
 	return fixed(w, h, container.NewStack(grad, bg, container.NewCenter(icon)))
 }
 
+// cloudChip marks things streamed through GeForce NOW.
+func cloudChip(label string) fyne.CanvasObject {
+	return chip(label, nil, colCloudSoft, colCloudText)
+}
+
 func rectColor(c color.Color) fyne.CanvasObject {
 	r := canvas.NewRectangle(c)
 	r.CornerRadius = 2.5

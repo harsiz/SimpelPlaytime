@@ -27,6 +27,8 @@ var (
 	colBad         = rgb(0xd0, 0x3b, 0x3b)
 	colStar        = rgb(0xf5, 0xc5, 0x42)
 	colEmptyCell   = rgb(0x24, 0x1d, 0x33)
+	colCloudSoft   = rgba(0x76, 0xb9, 0x00, 0x33) // GeForce NOW green, faded
+	colCloudText   = rgb(0xa8, 0xe0, 0x4a)
 )
 
 // series colours for stacked charts, validated for the dark surface

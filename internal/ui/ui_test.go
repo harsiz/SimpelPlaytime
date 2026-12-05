@@ -31,6 +31,8 @@ func newTestUI(t *testing.T) (*UI, *core.Core) {
 	snap := procs.Snapshot{Procs: []procs.Process{
 		{PID: 10, Name: "Hades2.exe", Path: `C:\Games\Hades II\Hades2.exe`, HasWindow: true},
 		{PID: 11, Name: "Discord.exe", Path: `C:\Users\me\AppData\Local\Discord\Discord.exe`, HasWindow: true},
+		{PID: 12, Name: "GeForceNOW.exe", Path: `C:\Users\me\AppData\Local\NVIDIA Corporation\GeForceNOW\CEF\GeForceNOW.exe`, HasWindow: true,
+			Title: "GeForce NOW", Titles: []string{"GeForce NOW", "Wuthering Waves on GeForce NOW"}},
 	}, ForegroundPID: 10}
 	c, err := core.New(core.Options{
 		DataDir:   dir,
@@ -53,6 +55,7 @@ func newTestUI(t *testing.T) (*UI, *core.Core) {
 			c.Store.AddSession(model.Session{Key: "db:osu", Start: st, End: st.Add(time.Hour), Secs: 3600, Focus: 3000})
 			if d%3 == 0 {
 				c.Store.AddSession(model.Session{Key: "db:hades-ii", Start: st.Add(-2 * time.Hour), End: st.Add(-time.Hour), Secs: 3600})
+				c.Store.AddSession(model.Session{Key: "db:hades-ii", Start: st.Add(-5 * time.Hour), End: st.Add(-4 * time.Hour), Secs: 3600, Via: model.ViaGeForceNow})
 			}
 		}
 	}
@@ -157,6 +160,19 @@ func TestEveryPageRenders(t *testing.T) {
 	u.showPage("home")
 	if u.current == nil {
 		t.Error("show should rebuild")
+	}
+}
+
+func TestGeForceNowStreamShowsAsTheGame(t *testing.T) {
+	_, c := newTestUI(t)
+	l, ok := c.Tracker.LiveFor("db:wuthering-waves")
+	if !ok || !l.Running || l.Via != model.ViaGeForceNow {
+		t.Fatalf("wuthering waves via GeForce NOW = %+v %v", l, ok)
+	}
+	if os.Getenv("SP_DEMO") == "" {
+		if tot := c.TotalFor("db:hades-ii"); tot.Cloud == 0 {
+			t.Error("cloud total missing")
+		}
 	}
 }
 
